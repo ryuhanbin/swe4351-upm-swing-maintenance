@@ -16,11 +16,11 @@
 
 
 
-This document presents an initial analysis of the UPM Swing Maintenance project. The purpose is to understand the application's main functionalities, important classes, component relationships, and execution flow.
+This document presents an analysis of the UPM Swing Maintenance project. The purpose is to understand the application's main functionalities, important classes, component relationships, execution flow, and database format handling.
 
 
 
-The analysis focuses on the Java source code, particularly the graphical user interface, database management, database persistence, and encryption components.
+AI assistance was used to support program comprehension. The explanations were checked against the actual Java source code to identify incomplete explanations and correct them.
 
 
 
@@ -160,11 +160,11 @@ Its responsibilities include:
 
 \- Supporting multiple database format versions.
 
-\- Working with `EncryptionService` to protect database information.
+\- Working with encryption services to protect database information.
 
 
 
-The inspected version 3 format includes a UPM header, version information, salt, and encrypted database data.
+The class contains two overloaded `load()` methods with different responsibilities. Their differences are explained in Section 7.
 
 
 
@@ -198,7 +198,7 @@ The inspected implementation includes:
 
 
 
-The following describes the execution path identified from the source code:
+The following execution path was identified from the source code:
 
 
 
@@ -238,7 +238,7 @@ The inspected source code indicates the following relationships:
 
 \- `PasswordDatabasePersistence` works with `PasswordDatabase` to store and retrieve database information.
 
-\- `PasswordDatabasePersistence` uses `EncryptionService` for cryptographic operations.
+\- `PasswordDatabasePersistence` uses encryption functionality to protect database information.
 
 
 
@@ -246,79 +246,277 @@ These relationships show how the application separates user interaction, databas
 
 
 
-\## 6. AI-Assisted Program Comprehension and Verification
+\## 6. AI-Assisted Program Comprehension
 
 
 
-AI assistance can help explain unfamiliar source code, identify class responsibilities, and describe execution paths.
+AI assistance was used to understand the responsibilities of the Java classes, explain database loading methods, and identify important execution paths.
 
 
 
-However, AI-generated explanations must be checked against the actual implementation.
+The AI-generated explanations were checked against the actual source code. In particular, both overloaded `load()` methods in `PasswordDatabasePersistence.java` were inspected to verify database version handling and exception behaviour.
 
 
 
-For this analysis, the following source files were inspected:
+\## 7. Verification of the Two Database Loading Methods
 
 
 
-\- `MainWindow.java`
-
-\- `DatabaseActions.java`
-
-\- `PasswordDatabase.java`
-
-\- `PasswordDatabasePersistence.java`
-
-\- `EncryptionService.java`
+\*\*Source file:\*\* `src/com/\_17od/upm/database/PasswordDatabasePersistence.java`
 
 
 
-The class responsibilities and database-creation workflow described in this document were checked against the inspected source code.
+The class contains two overloaded methods:
 
 
 
-\### AI Explanation Verification Record
+1\. `load(File databaseFile)`
+
+2\. `load(File databaseFile, char\[] password)`
 
 
 
-This section will be completed after comparing an AI-generated explanation with the actual source code.
+\### 7.1 First Method: load(File databaseFile)
 
 
 
-| Item | Record |
-
-|---|---|
-
-| AI tool used | To be completed |
-
-| Prompt used | To be completed |
-
-| AI-generated explanation | To be completed |
-
-| Source code evidence | To be completed |
-
-| Incomplete or inaccurate explanation | To be completed after verification |
-
-| Corrected explanation | To be completed after verification |
+This method loads a database using an already configured `encryptionService`.
 
 
 
-\*\*Important:\*\* An AI error should only be recorded if an actual explanation is found to be incomplete, inaccurate, or misleading after checking the source code. Do not invent an error.
+Its main operations are:
 
 
 
-\## 7. Conclusion
+1\. Reads the database file using `readFile(databaseFile)`.
+
+2\. Checks the minimum file length.
+
+3\. Checks for the `UPM` header.
+
+4\. Reads the database version.
+
+5\. Supports versions 2 and 3.
+
+6\. Extracts the salt and encrypted database bytes.
+
+7\. Decrypts the data using `encryptionService.decrypt()`.
+
+8\. Reads the revision, database options, and account information.
+
+9\. Creates a `PasswordDatabase` object.
 
 
 
-The initial program-comprehension analysis identifies the main responsibilities and relationships of the inspected components in the UPM Swing Maintenance project.
+For version 2, the method uses the system default character set. For version 3, it uses UTF-8.
 
 
 
-The application uses Java Swing for its graphical interface, separates database operations from the database representation, and provides dedicated components for persistence and encryption.
+If decryption throws a `CryptoException`, the method converts it into an `InvalidPasswordException`.
 
 
 
-This analysis provides an initial understanding of the system structure and a foundation for further maintenance activities.
+If the modern `UPM` header is absent, it also throws `InvalidPasswordException`. The source-code comment explains that the calling method can request a password and call the second overload to handle older formats.
+
+
+
+\### 7.2 Second Method: load(File databaseFile, char\[] password)
+
+
+
+This method accepts both a database file and a master password.
+
+
+
+It supports modern database versions 2 and 3, as well as older versions 1.0.0 and 1.1.0.
+
+
+
+For versions 2 and 3:
+
+\- It extracts the salt and encrypted data.
+
+\- Creates an `EncryptionService` using the supplied password and salt.
+
+\- Decrypts the database.
+
+\- Reads the revision, database options, and account information.
+
+
+
+For older formats:
+
+\- It treats the file as a legacy database format.
+
+\- Extracts the salt and encrypted data.
+
+\- Uses `DESDecryptionService.decrypt()` to decrypt the data.
+
+\- Reads the database header using `DatabaseHeader`.
+
+
+
+The method then checks the older database version.
+
+
+
+\*\*Version 1.0.0:\*\*
+
+\- Creates a default `Revision`.
+
+\- Creates default `DatabaseOptions`.
+
+
+
+\*\*Version 1.1.0:\*\*
+
+\- Reads the revision from the database.
+
+\- Reads the database options from the database.
+
+
+
+After loading an older format, it initializes an `EncryptionService` using the supplied password so it is ready for a later save operation.
+
+
+
+\### 7.3 Comparison of Both Methods
+
+
+
+| Feature | `load(File)` | `load(File, char\[])` |
+
+|---|---|---|
+
+| Accepts master password as parameter | No | Yes |
+
+| Version 1.0.0 | Not supported | Supported |
+
+| Version 1.1.0 | Not supported | Supported |
+
+| Version 2 | Supported | Supported |
+
+| Version 3 | Supported | Supported |
+
+| Modern encryption | Uses existing `EncryptionService` | Creates `EncryptionService` from password and salt |
+
+| Legacy DES decryption | Not supported | Supported |
+
+
+
+The main difference is that the second method provides a password-based loading path and supports legacy database formats.
+
+
+
+\### 7.4 How InvalidPasswordException Is Used
+
+
+
+The source code shows that `InvalidPasswordException` is used in more than one situation.
+
+
+
+\*\*First situation: Modern database decryption\*\*
+
+
+
+Both methods catch `CryptoException` during modern database decryption and throw `InvalidPasswordException`.
+
+
+
+\*\*Second situation: Legacy database detection\*\*
+
+
+
+The first method throws `InvalidPasswordException` when the modern `UPM` header is absent. Its comment explains that the caller can then request the password and invoke the second method.
+
+
+
+\*\*Third situation: Legacy database decryption\*\*
+
+
+
+The second method catches `CryptoException` from `DESDecryptionService.decrypt()` and throws `InvalidPasswordException`.
+
+
+
+Therefore, `InvalidPasswordException` does not exclusively indicate an incorrect password. In the first method, it is also used to signal that the database may require the legacy-loading path.
+
+
+
+\## 8. AI Explanation Verification Record
+
+
+
+\### Initial AI-generated explanation
+
+
+
+The initial documentation described `PasswordDatabasePersistence` as a class that supports multiple database format versions.
+
+
+
+\### Identified incomplete explanation
+
+
+
+The explanation was too general because it did not identify:
+
+\- The different responsibilities of the two overloaded `load()` methods.
+
+\- The exact supported database versions for each method.
+
+\- The use of DES decryption for older database formats.
+
+\- The use of `InvalidPasswordException` to trigger the legacy-loading workflow.
+
+
+
+\### Source-code verification
+
+
+
+The following implementation details were checked directly in `PasswordDatabasePersistence.java`:
+
+
+
+\- `if (dbVersion == 2 || dbVersion == 3)` confirms modern version handling.
+
+\- `DESDecryptionService.decrypt(password, salt, encryptedBytes)` confirms legacy decryption.
+
+\- The version checks for `"1.1.0"` and `"1.0.0"` confirm the older formats supported.
+
+\- The `InvalidPasswordException` statements confirm the exception behaviour described in Section 7.4.
+
+
+
+\### Corrected explanation
+
+
+
+`PasswordDatabasePersistence` supports different database formats through two overloaded loading methods. The first method handles modern database versions 2 and 3 using an existing encryption service. The second method also supports legacy versions 1.0.0 and 1.1.0 using DES decryption. The first method uses `InvalidPasswordException` when the modern header is absent so that the calling code can request a password and attempt legacy loading.
+
+
+
+This verification demonstrates why AI-generated explanations must be checked against the actual source code.
+
+
+
+\## 9. Conclusion
+
+
+
+This analysis identifies the responsibilities and relationships of important components in the UPM Swing Maintenance project.
+
+
+
+The application uses Java Swing for its graphical interface, separates database operations from database representation, and provides dedicated components for persistence and encryption.
+
+
+
+The comparison of the two database loading methods also demonstrates how the application maintains backward compatibility with older database formats.
+
+
+
+AI assistance helped with program comprehension, while direct source-code inspection was necessary to verify and improve the explanation.
 
