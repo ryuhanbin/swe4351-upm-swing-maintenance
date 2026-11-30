@@ -1,4 +1,4 @@
-Universal Password Manager
+Universal Password Manager - Software Maintenance Project by Afiq
 --------------------------
 http://upm.sourceforge.net
 
