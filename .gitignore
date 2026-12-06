@@ -9,3 +9,5 @@ coveragereport.dir/
 dist/
 nsis/upm-*.exe
 deps/
+/pd
+/upm.properties
